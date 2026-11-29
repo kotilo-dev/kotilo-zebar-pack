@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-11-29
+
+- **Changed:** new preview images in the marketplace, taken in 0.4.0 (the old ones were from 0.1.0).
+- **Docs:** a user guide with a screenshot of every panel in the
+  [wiki](https://github.com/kotilo-dev/kotilo-zebar-pack/wiki); README corrections (the bar is 32px high;
+  themes do not restore your original GlazeWM border colours, the backup does).
+
 ## 0.4.0 — 2026-11-27
 
 - **Added:** a Files panel (folder button in the control centre's top left): it starts with your main
