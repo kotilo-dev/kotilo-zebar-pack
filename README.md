@@ -2,12 +2,15 @@
 
 A top bar for [GlazeWM](https://github.com/glzr-io/glazewm) with a **dynamic island** in its middle,
 built for [Zebar](https://github.com/glzr-io/zebar) 3.1. The island is a small pill that shows what is
-going on (media, timers, notifications) and opens into a control centre, an app launcher and a set of
+going on (the clock, notifications, a finished timer, volume and track changes, the next meeting) and opens into a control centre, an app launcher and a set of
 panels — all without leaving the keyboard.
 
 ![Kotilo bar with the control centre open](resources/preview-image-1.png)
 
 ![The app launcher](resources/preview-image-2.png)
+
+**[User guide (wiki)](https://github.com/kotilo-dev/kotilo-zebar-pack/wiki)** with a screenshot of every panel ·
+**[53-second video](https://www.youtube.com/watch?v=bh9fVXhsGSw)**
 
 ## Features
 
@@ -34,7 +37,11 @@ panels — all without leaving the keyboard.
 - **Windows:** every window on every workspace with its program icon; search, switch, close one or all.
 - **News:** stories from your RSS and Atom feeds, newest first, with a feed filter; a click opens the
   story in your browser.
-- **Keybindings:** Kotilo's and GlazeWM's shortcuts in Settings; click one and press new keys to change it.
+- **Settings:** Appearance, Bar & workspaces, Notifications, Keybindings (Kotilo's and GlazeWM's
+  shortcuts; click one and press new keys to change it) and Window manager (GlazeWM's gaps, borders,
+  focus and window settings, written to its config and reloaded at once).
+- **Files:** start from your main folders and drives, go into folders, open a file or folder, copy a
+  file to paste in File Explorer, or copy its path.
 - **Weather:** now, the next 24 hours and 7 days (rain chance, daily range, sunrise and sunset), from
   Open-Meteo for your approximate location.
 - **Panels:** Wi-Fi (join networks), Bluetooth (connect devices), sound devices, system monitor,
@@ -72,7 +79,7 @@ general:
 
 gaps:
   outer_gap:
-    top: '48px'   # the bar is 40px high
+    top: '48px'   # the bar is 32px high; the rest is a gap below it
 
 window_rules:
   - commands: ['ignore']
@@ -136,10 +143,14 @@ exact files, with no extra arguments (see `privileges` in `zpack.json`). Command
 helpers over their standard input and are checked there.
 
 - **Appearance → window borders** writes two colour lines in your GlazeWM `config.yaml`. A backup
-  (`config.yaml.bak-appearance`) is made before the first change; choosing the Kotilo theme restores the
-  original lines.
+  (`config.yaml.bak-appearance`) is made before the first change. Every theme, Kotilo included, writes its own colours; to get your
+  original lines back, copy them from the backup.
 - **Settings → Keybindings** rewrites the `bindings:` line of the shortcut you change in GlazeWM's
   `config.yaml` (same backup) and reloads GlazeWM's config.
+- **Settings → Window manager** rewrites only the line of the setting you change in GlazeWM's
+  `config.yaml` (same backup) and reloads GlazeWM's config. A setting missing from the file is not added.
+- **Files** reads folders without changing them; it only puts a file or a path on the clipboard, or opens
+  an item in File Explorer or its default app. Hidden and system files are not listed.
 - **Appearance → wallpaper** sets the Windows wallpaper from `Pictures\Wallpapers`.
 - **Light/dark apps** switches the Windows app theme; **keep awake** blocks sleep while it is on.
 - Caches (app icons, wallpaper thumbnails) live in `%LOCALAPPDATA%\kotilo-zebar-pack`.

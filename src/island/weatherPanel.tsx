@@ -3,7 +3,7 @@ import { Droplets, MapPin, Sunrise, Sunset } from 'lucide-react';
 import { PanelHeader } from './components';
 import type { IslandOutputs } from './providers';
 import { describeCode, useForecast, type Day } from './weather';
-import { DEMO } from './demo';
+import { DEMO } from '../shared/demo';
 
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const hour = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit' });

@@ -22,7 +22,9 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { demo } from '../shared/demo';
 import { formatRate } from '../shared/netSpeed';
+import { demoDeviceName } from './demoData';
 import { STORED, writeStored } from '../shared/stored';
 import { DottedMeter, PanelHeader } from './components';
 import type { IslandOutputs } from './providers';
@@ -165,10 +167,10 @@ export function AudioView({ out, active }: { out: Out; active: boolean }) {
       <div className="panel-scroll">
         <section>
           <h3 className="section-title">Output</h3>
-          {(audio?.playbackDevices ?? []).map((d) => (
+          {(audio?.playbackDevices ?? []).map((d, i) => (
             <button key={d.deviceId} className={`choice ${d.isDefaultPlayback ? 'on' : ''}`} onClick={() => choose(d.deviceId)}>
               <Speaker size={14} />
-              <span className="ellipsis">{d.name}</span>
+              <span className="ellipsis">{demo(d.name, demoDeviceName('output', i))}</span>
               {d.isDefaultPlayback && <span className="choice-dot" />}
             </button>
           ))}
@@ -201,10 +203,10 @@ export function AudioView({ out, active }: { out: Out; active: boolean }) {
 
         <section>
           <h3 className="section-title">Input</h3>
-          {(audio?.recordingDevices ?? []).map((d) => (
+          {(audio?.recordingDevices ?? []).map((d, i) => (
             <button key={d.deviceId} className={`choice ${d.isDefaultRecording ? 'on' : ''}`} onClick={() => choose(d.deviceId)}>
               <Mic size={14} />
-              <span className="ellipsis">{d.name}</span>
+              <span className="ellipsis">{demo(d.name, demoDeviceName('input', i))}</span>
               {d.isDefaultRecording && <span className="choice-dot" />}
             </button>
           ))}

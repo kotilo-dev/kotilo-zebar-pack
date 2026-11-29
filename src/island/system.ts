@@ -1,8 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { shellExec, shellSpawn } from 'zebar';
+import { DEMO } from '../shared/demo';
 import { windowSettled } from '../shared/widgetWindow';
+import * as D from './demoData';
 
 type ShellProcess = Awaited<ReturnType<typeof shellSpawn>>;
+
+/**
+ * In demo mode a reading returns its neutral stand-in (see `demoData.ts`)
+ * and a change to one of those stand-ins does nothing.
+ */
+const orDemo = <T,>(standIn: () => T, real: () => Promise<T>): Promise<T> =>
+  DEMO ? Promise.resolve(standIn()) : real();
+const unlessDemo = (real: () => Promise<unknown>): Promise<void> => (DEMO ? Promise.resolve() : real().then(() => {}));
 
 /**
  * Everything the island runs on the system. Each call here needs a matching,
@@ -65,7 +75,8 @@ export async function listApps(): Promise<StartApp[]> {
   const out = await runScript('list-apps');
   if (out.code !== 0) throw new Error(out.stderr || `list-apps exited with ${out.code}`);
   const raw = JSON.parse(out.stdout || '[]') as { Name: string; AppID: string }[] | { Name: string; AppID: string };
-  return (Array.isArray(raw) ? raw : [raw]).map((a) => ({ name: a.Name, appId: a.AppID }));
+  const apps = (Array.isArray(raw) ? raw : [raw]).map((a) => ({ name: a.Name, appId: a.AppID }));
+  return DEMO ? D.demoApps(apps) : apps;
 }
 
 /** Icons of the Start menu apps as data URLs, keyed by AppID. Cached on disk by the script. */
@@ -309,15 +320,17 @@ const clipboard = lineHelper('clipboard');
 /** Loading WinRT takes a second, so the helper starts with the island. */
 export const prepareClipboard = clipboard.prepare;
 
-export async function clipboardHistory(): Promise<{ enabled: boolean; items: ClipItem[] }> {
-  const answer = await clipboard.request<{ enabled?: boolean; items?: ClipItem[] }>('list');
-  return { enabled: answer.enabled ?? false, items: answer.items ?? [] };
-}
+export const clipboardHistory = (): Promise<{ enabled: boolean; items: ClipItem[] }> =>
+  orDemo(D.demoClipboard, () =>
+    clipboard
+      .request<{ enabled?: boolean; items?: ClipItem[] }>('list')
+      .then((answer) => ({ enabled: answer.enabled ?? false, items: answer.items ?? [] })),
+  );
 
 /** Puts a history item back on the clipboard, ready for Ctrl+V. */
-export const copyClipItem = (id: string) => clipboard.request(`set ${id}`).then(() => {});
-export const deleteClipItem = (id: string) => clipboard.request(`delete ${id}`).then(() => {});
-export const clearClipboardHistory = () => clipboard.request('clear').then(() => {});
+export const copyClipItem = (id: string) => unlessDemo(() => clipboard.request(`set ${id}`));
+export const deleteClipItem = (id: string) => unlessDemo(() => clipboard.request(`delete ${id}`));
+export const clearClipboardHistory = () => unlessDemo(() => clipboard.request('clear'));
 
 /* ---- Sound (scripts/audio.ps1: default device and per-app volume) ------------- */
 
@@ -326,12 +339,13 @@ const audio = lineHelper('audio', 15_000, HELPER_IDLE_MS);
 export type AppSession = { pid: number; name: string; volume: number; muted: boolean };
 
 /** Apps playing through the default output device. */
-export const audioSessions = () => audio.request<{ sessions: AppSession[] }>('sessions').then((a) => a.sessions ?? []);
+export const audioSessions = () =>
+  orDemo(D.demoAudioSessions, () => audio.request<{ sessions: AppSession[] }>('sessions').then((a) => a.sessions ?? []));
 /** Makes a device the default for every role (apps, media, calls). */
 export const setDefaultAudioDevice = (deviceId: string) => audio.request(`set-default ${deviceId}`).then(() => {});
 export const setAppVolume = (pid: number, volume: number) =>
-  audio.request(`app-volume ${pid} ${Math.round(Math.max(0, Math.min(100, volume)))}`).then(() => {});
-export const setAppMute = (pid: number, muted: boolean) => audio.request(`app-mute ${pid} ${muted ? 1 : 0}`).then(() => {});
+  unlessDemo(() => audio.request(`app-volume ${pid} ${Math.round(Math.max(0, Math.min(100, volume)))}`));
+export const setAppMute = (pid: number, muted: boolean) => unlessDemo(() => audio.request(`app-mute ${pid} ${muted ? 1 : 0}`));
 
 /* ---- Wi-Fi (scripts/wifi.ps1, the Native Wifi API) ------------------------------ */
 
@@ -359,16 +373,18 @@ const hex = (text: string) => Array.from(new TextEncoder().encode(text), (b) => 
  * the new profile is removed again on failure. Open networks take no password.
  */
 export const joinWifi = (ssid: string, password: string | null) =>
-  wifi.request(`join ${hex(ssid)} ${password ? hex(password) : '-'}`, 25_000).then(() => {});
+  unlessDemo(() => wifi.request(`join ${hex(ssid)} ${password ? hex(password) : '-'}`, 25_000));
 
 /** Scans (about three seconds) and lists the networks in range. `null` when there is no Wi-Fi adapter. */
 export const wifiNetworks = () =>
-  wifi
-    .request<{ interface: boolean; networks: WifiNetwork[] }>('list')
-    .then((a) => (a.interface ? a.networks ?? [] : null));
+  orDemo<WifiNetwork[] | null>(D.demoWifi, () =>
+    wifi
+      .request<{ interface: boolean; networks: WifiNetwork[] }>('list')
+      .then((a) => (a.interface ? a.networks ?? [] : null)),
+  );
 /** Connects with a saved profile (`WifiNetwork.profile`). */
-export const connectWifi = (profile: string) => wifi.request(`connect ${profile}`).then(() => {});
-export const disconnectWifi = () => wifi.request('disconnect').then(() => {});
+export const connectWifi = (profile: string) => unlessDemo(() => wifi.request(`connect ${profile}`));
+export const disconnectWifi = () => unlessDemo(() => wifi.request('disconnect'));
 export const openWifiSettings = () => shellExec('explorer.exe', ['ms-settings:network-wifi']);
 
 /* ---- Bluetooth (scripts/bluetooth.ps1, WinRT radios + bthprops) ------------------ */
@@ -390,11 +406,11 @@ export type BtDevice = {
 export type BtState = { radio: 'on' | 'off' | 'none'; devices: BtDevice[] };
 
 export const bluetoothState = () =>
-  bluetooth.request<BtState>('state').then((a) => ({ radio: a.radio, devices: a.devices ?? [] }));
-export const setBluetoothRadio = (on: boolean) => bluetooth.request(`radio ${on ? 'on' : 'off'}`).then(() => {});
+  orDemo(D.demoBluetooth, () => bluetooth.request<BtState>('state').then((a) => ({ radio: a.radio, devices: a.devices ?? [] })));
+export const setBluetoothRadio = (on: boolean) => unlessDemo(() => bluetooth.request(`radio ${on ? 'on' : 'off'}`));
 /** Connecting turns the device's audio services on and waits for them; it can take several seconds. */
-export const connectBluetooth = (id: string) => bluetooth.request(`connect ${id}`, 30_000).then(() => {});
-export const disconnectBluetooth = (id: string) => bluetooth.request(`disconnect ${id}`, 30_000).then(() => {});
+export const connectBluetooth = (id: string) => unlessDemo(() => bluetooth.request(`connect ${id}`, 30_000));
+export const disconnectBluetooth = (id: string) => unlessDemo(() => bluetooth.request(`disconnect ${id}`, 30_000));
 export const openBluetoothSettings = () => shellExec('explorer.exe', ['ms-settings:bluetooth']);
 
 /* ---- About: Kotilo's site and GitHub, opened in the default browser --------------- */
@@ -525,12 +541,14 @@ export type WinNotification = { id: number; app: string; aumid: string | null; t
 
 /** `access` is Windows' answer to "may this read notifications" (Allowed, Denied, Unspecified). */
 export const listNotifications = () =>
-  notifications
-    .request<{ access: string; items?: WinNotification[] | WinNotification }>('list')
-    .then((a) => ({ access: a.access, items: a.items == null ? [] : Array.isArray(a.items) ? a.items : [a.items] }));
+  orDemo(D.demoNotifications, () =>
+    notifications
+      .request<{ access: string; items?: WinNotification[] | WinNotification }>('list')
+      .then((a) => ({ access: a.access, items: a.items == null ? [] : Array.isArray(a.items) ? a.items : [a.items] })),
+  );
 
 export const removeNotifications = (ids: number[]) =>
-  ids.length ? notifications.request(`remove ${ids.map((id) => Math.trunc(id)).join(',')}`).then(() => {}) : Promise.resolve();
+  ids.length ? unlessDemo(() => notifications.request(`remove ${ids.map((id) => Math.trunc(id)).join(',')}`)) : Promise.resolve();
 
 export const openNotificationSettings = () => shellExec('explorer.exe', ['ms-settings:notifications']);
 /** The Windows Settings app on its home page. */
@@ -566,6 +584,7 @@ export function webSearch(query: string) {
 export type RecentFile = { name: string; lnk: string; target: string; folder: boolean; time: number };
 
 export async function recentFiles(): Promise<RecentFile[]> {
+  if (DEMO) return D.demoRecentFiles();
   const out = await runScript('recent');
   if (out.code !== 0) throw new Error(out.stderr || `recent exited with ${out.code}`);
   const raw = JSON.parse(out.stdout || '[]') as RecentFile[] | RecentFile;
@@ -573,7 +592,7 @@ export async function recentFiles(): Promise<RecentFile[]> {
 }
 
 /** Opens a recent file through its shortcut, which the zpack.json rule limits to the Recent folder. */
-export const openRecentFile = (file: RecentFile) => shellExec('explorer.exe', [file.lnk]);
+export const openRecentFile = (file: RecentFile) => unlessDemo(() => shellExec('explorer.exe', [file.lnk]));
 
 /* ---- Window icons (scripts/window-icons.ps1) -------------------------------------- */
 
@@ -591,6 +610,7 @@ export async function windowIcons(): Promise<Record<string, string>> {
 
 /** The current media session's title and cover (a JPEG data URL, or '' without one); null when nothing plays. */
 export async function mediaArt(): Promise<{ title: string; art: string } | null> {
+  if (DEMO) return null;
   const out = await runScript('media-art');
   if (out.code !== 0) throw new Error(out.stderr || `media-art exited with ${out.code}`);
   const raw = JSON.parse(out.stdout || '{}') as { ok?: boolean; title?: string | null; art?: string };
@@ -604,7 +624,7 @@ export async function mediaArt(): Promise<{ title: string; art: string } | null>
  * a second window in many apps, the new Outlook among them.)
  */
 export async function showNotificationApp(n: { app: string; aumid: string | null }) {
-  if (!n.aumid) return;
+  if (!n.aumid || DEMO) return;
   const { activated } = await notifications.request<{ activated: boolean }>(`activate ${hex(n.aumid)}`);
   if (!activated) await launchApp({ name: n.app, appId: n.aumid });
 }
@@ -616,7 +636,7 @@ const sysmon = lineHelper('sysmon', 15_000, HELPER_IDLE_MS);
 /** Processes grouped by name: `count` processes, `cpu` % of the whole machine, `mb` private memory. */
 export type ProcessGroup = { name: string; count: number; cpu: number; mb: number };
 
-export const topProcesses = () => sysmon.request<{ cpu: ProcessGroup[]; memory: ProcessGroup[] }>('top');
+export const topProcesses = () => orDemo(D.demoProcesses, () => sysmon.request<{ cpu: ProcessGroup[]; memory: ProcessGroup[] }>('top'));
 
 /* ---- Calendar (scripts/calendar.ps1, a running Outlook only) --------------------- */
 
@@ -636,12 +656,15 @@ export type CalendarEvent = {
 
 /** Today's and tomorrow's events, or `null` while Outlook is not running (it is never started from here). */
 export const calendarEvents = () =>
-  calendar
-    .request<{ running: boolean; events?: CalendarEvent[] }>('events')
-    .then((a) => (a.running ? a.events ?? [] : null));
+  orDemo<CalendarEvent[] | null>(D.demoCalendarEvents, () =>
+    calendar
+      .request<{ running: boolean; events?: CalendarEvent[] }>('events')
+      .then((a) => (a.running ? a.events ?? [] : null)),
+  );
 
 /** One day's events (the local day `day` falls in), or `null` while Outlook is not running. */
-export function calendarDay(day: Date) {
+export function calendarDay(day: Date): Promise<CalendarEvent[] | null> {
+  if (DEMO) return Promise.resolve(D.demoCalendarDay(day));
   const pad = (n: number) => String(n).padStart(2, '0');
   const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
   return calendar
@@ -705,17 +728,21 @@ export type FolderListing = {
 
 /** Lists a folder, or the top (main folders and drives) for null. */
 export const listFolder = (path: string | null) =>
-  files
-    .request<Partial<FolderListing>>(path ? `list ${hex(path)}` : 'list')
-    .then((a): FolderListing => ({
-      path: a.path ?? null,
-      parent: a.parent ?? null,
-      items: a.items ?? [],
-      total: a.total ?? a.items?.length ?? 0,
-    }));
+  orDemo(
+    () => D.demoFolder(path),
+    () =>
+      files.request<Partial<FolderListing>>(path ? `list ${hex(path)}` : 'list').then(
+        (a): FolderListing => ({
+          path: a.path ?? null,
+          parent: a.parent ?? null,
+          items: a.items ?? [],
+          total: a.total ?? a.items?.length ?? 0,
+        }),
+      ),
+  );
 
 /** Puts a file or folder on the clipboard, ready to paste in File Explorer. */
-export const copyFileToClipboard = (path: string) => files.request(`copy ${hex(path)}`).then(() => {});
+export const copyFileToClipboard = (path: string) => unlessDemo(() => files.request(`copy ${hex(path)}`));
 /* ---- Run as administrator (scripts/elevate.ps1) ---- */
 
 const elevate = lineHelper('elevate', 15_000, 30_000);
@@ -737,6 +764,6 @@ export const launchAppAsAdmin = (app: StartApp) =>
   );
 
 /** Opens a folder in File Explorer or a file in its default app. */
-export const openFileEntry = (path: string) => files.request(`open ${hex(path)}`).then(() => {});
+export const openFileEntry = (path: string) => unlessDemo(() => files.request(`open ${hex(path)}`));
 /** Puts a path on the clipboard as text. */
-export const copyPathToClipboard = (path: string) => files.request(`copy-path ${hex(path)}`).then(() => {});
+export const copyPathToClipboard = (path: string) => unlessDemo(() => files.request(`copy-path ${hex(path)}`));

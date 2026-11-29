@@ -4,7 +4,7 @@ import { readStored, STORED, writeStored } from '../shared/stored';
 import { cachedAppIcon, loadAppIcons } from './panels';
 import { useIsland, type IslandMode } from './store';
 import { listNotifications, removeNotifications, type WinNotification } from './system';
-import { DEMO } from './demo';
+import { DEMO } from '../shared/demo';
 
 type NotifyStore = {
   /** Every toast Windows lists, newest first (muted apps included; see `visibleNotifications`). */

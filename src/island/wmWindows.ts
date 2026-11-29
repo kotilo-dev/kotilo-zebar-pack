@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { IslandOutputs } from './providers';
+import { DEMO } from '../shared/demo';
+import { DEMO_WINDOWS } from './demoData';
 import { windowIcons } from './system';
 
 /** GlazeWM's windows as the island's window list and launcher use them. */
@@ -24,7 +26,17 @@ export const sortedWorkspaces = (wm: WmOutput) =>
 
 /** Every managed window on every monitor, grouped by workspace in name order. */
 export const allWindows = (wm: WmOutput): WindowRow[] =>
-  sortedWorkspaces(wm).flatMap((workspace) => windowsOf(workspace.children).map((win) => ({ win, workspace })));
+  DEMO ? demoWindows(wm) : sortedWorkspaces(wm).flatMap((workspace) => windowsOf(workspace.children).map((win) => ({ win, workspace })));
+
+/** Demo mode: neutral windows spread over the first workspaces; focusing or closing one does nothing useful. */
+function demoWindows(wm: WmOutput): WindowRow[] {
+  const workspaces = sortedWorkspaces(wm).slice(0, 3);
+  if (workspaces.length === 0) return [];
+  return DEMO_WINDOWS.map((w, i) => ({
+    win: { type: 'window', id: `demo-window-${i}`, state: { type: 'tiling' }, ...w } as unknown as WindowNode,
+    workspace: workspaces[i % workspaces.length],
+  }));
+}
 
 /**
  * Shows the window's workspace, then focuses the window. `focus --container-id`
@@ -33,6 +45,7 @@ export const allWindows = (wm: WmOutput): WindowRow[] =>
  * workspace buttons switch. A minimized window is restored first.
  */
 export function focusWindow(wm: WmOutput, row: WindowRow) {
+  if (DEMO) return;
   // A minimized window stays minimized when only focused; `toggle-minimized`
   // brings it back to the state it had before (tiling, floating, ...).
   const minimized = row.win.state.type === 'minimized';
@@ -45,6 +58,7 @@ export function focusWindow(wm: WmOutput, row: WindowRow) {
 
 /** Asks the window to close, as its own X button would (an app can still ask to save). */
 export function closeWindow(wm: WmOutput, id: string) {
+  if (DEMO) return;
   void wm.runCommand('close', id).catch((err) => console.warn('[kotilo] close window', err));
 }
 

@@ -45,8 +45,8 @@ import { DottedMeter, isoWeek, MonthCalendar, monthName, Ring, Tile } from './co
 import type { IslandOutputs } from './providers';
 import { BrightnessRow, QuickToggles, useTweaks } from './quickActions';
 import { BAR_H, type Shape } from './shape';
-import { trayRows } from './panels';
-import { demo } from './demo';
+import { trayIcons, trayRows } from './panels';
+import { demo } from '../shared/demo';
 import { useIsland, type Banner, type IslandMode, type OsdKind } from './store';
 import {
   bluetoothSummary,
@@ -97,7 +97,7 @@ export function shapeFor(mode: IslandMode, out: Out): Shape {
     case 'files':
       return { w: 600, h: BAR_H + 480, r: 30, s: 22 };
     case 'tray':
-      return { w: 480, h: BAR_H + 44 + trayRows(out.systray?.icons.length ?? 0) * 46, r: 28, s: 20 };
+      return { w: 480, h: BAR_H + 44 + trayRows(trayIcons(out).length) * 46, r: 28, s: 20 };
     case 'audio':
       return { w: 520, h: BAR_H + 420, r: 30, s: 22 };
     case 'wifi':

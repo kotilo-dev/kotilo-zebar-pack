@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DEMO } from '../shared/demo';
 import {
   Files,
   Flag,
@@ -437,9 +438,16 @@ export function ClipboardView({ active }: { active: boolean }) {
 
 /* ---- Tray --------------------------------------------------------------------- */
 
+/** Demo mode shows only tray icons that say nothing about this computer's other software. */
+const DEMO_TRAY = /^(Kotilo|Zebar|GlazeWM|Bluetooth|Windows Security)\b/;
+
+/** The tray icons the panel lists. */
+export const trayIcons = (out: IslandOutputs) =>
+  (out.systray?.icons ?? []).filter((icon) => !DEMO || DEMO_TRAY.test(icon.tooltip ?? ''));
+
 export function TrayView({ out }: { out: IslandOutputs }) {
   const tray = out.systray;
-  const icons = tray?.icons ?? [];
+  const icons = trayIcons(out);
   return (
     <div className="view-panel">
       <PanelHeader title="Tray" back />
