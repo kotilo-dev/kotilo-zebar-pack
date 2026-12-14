@@ -141,6 +141,7 @@ function Get-List {
     try {
       $app = 'Unknown'; $aumid = $null
       try { $app = $n.AppInfo.DisplayInfo.DisplayName; $aumid = $n.AppInfo.AppUserModelId } catch { }
+      if (-not $app) { $app = 'Unknown' }
       $texts = @()
       $binding = $n.Notification.Visual.GetBinding([Windows.UI.Notifications.KnownNotificationBindings]::ToastGeneric)
       if ($binding) { $texts = @($binding.GetTextElements() | ForEach-Object { $_.Text } | Where-Object { $_ }) }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-12-14
+
+- **Fixed:** the island did not open at all when Windows listed a notification without an app name;
+  such notifications are now grouped under "Unknown".
+
 ## 0.4.1 — 2026-11-29
 
 - **Changed:** new preview images in the marketplace, taken in 0.4.0 (the old ones were from 0.1.0).
